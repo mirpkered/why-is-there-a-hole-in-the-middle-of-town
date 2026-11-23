@@ -517,6 +517,12 @@ check('Mirpyems box of documents replaces the Records Room archive-box fallback'
   const sample={...box,flip:false,zone:'mid-right',scale:.9,depth:2};assert.match(roomPropMarkup({props:[sample]},'ink'),/archive-box\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/archive-box\.png/,'single-source drawing is style independent');
 });
 
+check('Mirpyems abandoned-pack drawing replaces the Camp room fallback',()=>{
+  const pack=props['small-pack'];assert.ok(pack);assert.ok(pack.rooms.includes('camp'));assert.ok(roomTypes.camp.visual.propPool.includes('small-pack'));assert.equal(pack.creator,'Mirpyems');assert.equal(pack.src,'assets/images/room-props/small-pack.png');
+  assert.ok(existsSync(resolve('assets/source/room-props/small-pack-original.jpg')),'original scan should remain preserved');assert.ok(inspectTransparentPng(resolve(pack.src)),'runtime art should have transparent paper');
+  const sample={...pack,flip:false,zone:'mid-left',scale:.9,depth:2};assert.match(roomPropMarkup({props:[sample]},'ink'),/small-pack\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/small-pack\.png/,'single-source drawing is style independent');
+});
+
 check('Mirpyems labeled-box drawing replaces its existing storage-room prop art',()=>{
   const box=props['labeled-box'];assert.ok(box);assert.ok(box.rooms.includes('storage'));assert.ok(roomTypes.storage.visual.propPool.includes('labeled-box'));assert.equal(box.creator,'Mirpyems');assert.equal(box.src,'assets/images/room-props/labeled-box.png');
   assert.ok(existsSync(resolve('assets/source/room-props/labeled-box-original.jpg')),'original scan should remain preserved');
