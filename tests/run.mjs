@@ -529,6 +529,12 @@ check('Mirpyems sketchy market table art replaces the market-stall fallback',()=
   const sample={...stall,flip:false,zone:'mid-left',scale:1,depth:2};assert.match(roomPropMarkup({props:[sample]},'ink'),/market-stall\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/market-stall\.png/,'single-source drawing is style independent');
 });
 
+check('Mirpyems market ball and gun are separate props; sword cutout illustrates Rusty Sword',()=>{
+  for(const [id,file] of [['market-ball','market-ball.png'],['market-gun','market-gun.png']]){const prop=props[id];assert.ok(prop);assert.ok(prop.rooms.includes('market'));assert.ok(roomTypes.market.visual.propPool.includes(id));assert.equal(prop.creator,'Mirpyems');assert.equal(prop.src,`assets/images/room-props/${file}`);assert.ok(inspectTransparentPng(resolve(prop.src)));const sample={...prop,flip:false,zone:'far-left',scale:.7,depth:1,rotation:45};assert.ok(roomPropMarkup({props:[sample]}).includes(file))}
+  const sword=items['rusty-sword'];assert.equal(sword.art?.creator,'Mirpyems');assert.equal(sword.art?.src,'assets/images/room-props/market-sword.png');assert.ok(inspectTransparentPng(resolve(sword.art.src)));assert.equal(resolveArtVariant(sword.art,'colored').src,sword.art.src);
+  assert.ok(existsSync(resolve('assets/source/room-props/market-stall-original.jpg')),'all three cutouts should remain traceable to the preserved source drawing');
+});
+
 check('Mirpyems labeled-box drawing replaces its existing storage-room prop art',()=>{
   const box=props['labeled-box'];assert.ok(box);assert.ok(box.rooms.includes('storage'));assert.ok(roomTypes.storage.visual.propPool.includes('labeled-box'));assert.equal(box.creator,'Mirpyems');assert.equal(box.src,'assets/images/room-props/labeled-box.png');
   assert.ok(existsSync(resolve('assets/source/room-props/labeled-box-original.jpg')),'original scan should remain preserved');
