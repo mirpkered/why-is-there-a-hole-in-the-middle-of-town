@@ -523,6 +523,12 @@ check('Mirpyems abandoned-pack drawing replaces the Camp room fallback',()=>{
   const sample={...pack,flip:false,zone:'mid-left',scale:.9,depth:2};assert.match(roomPropMarkup({props:[sample]},'ink'),/small-pack\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/small-pack\.png/,'single-source drawing is style independent');
 });
 
+check('Mirpyems sketchy market table art replaces the market-stall fallback',()=>{
+  const stall=props['market-stall'];assert.ok(stall);assert.ok(stall.rooms.includes('market'));assert.ok(roomTypes.market.visual.propPool.includes('market-stall'));assert.equal(stall.creator,'Mirpyems');assert.equal(stall.src,'assets/images/room-props/market-stall.png');assert.ok(stall.scale.max>1.2,'market table remains prominent at room depth');
+  assert.ok(existsSync(resolve('assets/source/room-props/market-stall-original.jpg')),'original scan should remain preserved');assert.ok(inspectTransparentPng(resolve(stall.src)),'runtime art should have transparent paper');
+  const sample={...stall,flip:false,zone:'mid-left',scale:1,depth:2};assert.match(roomPropMarkup({props:[sample]},'ink'),/market-stall\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/market-stall\.png/,'single-source drawing is style independent');
+});
+
 check('Mirpyems labeled-box drawing replaces its existing storage-room prop art',()=>{
   const box=props['labeled-box'];assert.ok(box);assert.ok(box.rooms.includes('storage'));assert.ok(roomTypes.storage.visual.propPool.includes('labeled-box'));assert.equal(box.creator,'Mirpyems');assert.equal(box.src,'assets/images/room-props/labeled-box.png');
   assert.ok(existsSync(resolve('assets/source/room-props/labeled-box-original.jpg')),'original scan should remain preserved');
