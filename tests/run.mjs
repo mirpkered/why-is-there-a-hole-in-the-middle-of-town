@@ -525,6 +525,13 @@ check('Mirpyems literal labeled stone replaces the existing Library stone placeh
   const sample={...stone,flip:false,zone:'wall-center',scale:1,depth:1};assert.match(roomPropMarkup({props:[sample]},'ink'),/labeled-stone\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/labeled-stone\.png/,'single-source drawing is style independent');
 });
 
+check('Mirpyems plain stone art replaces the ordinary-room rubble fallback',()=>{
+  const stone=props['stone-debris'];assert.ok(stone);assert.ok(stone.rooms.includes('ordinary'));assert.ok(roomTypes.ordinary.visual.propPool.includes('stone-debris'));assert.equal(stone.creator,'Mirpyems');assert.equal(stone.src,'assets/images/room-props/plain-stone.png');assert.deepEqual(stone.rotationRange,[0,360]);
+  assert.ok(existsSync(resolve('assets/source/room-props/plain-stone-original.jpg')),'original scan should remain preserved');
+  const png=readFileSync(resolve(stone.src));assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');assert.equal(png[25],6,'runtime art is RGBA PNG');assert.equal(png.readUInt32BE(16),298);assert.equal(png.readUInt32BE(20),472);
+  const sample={...stone,flip:false,zone:'far-left',scale:1,depth:1,rotation:180};assert.match(roomPropMarkup({props:[sample]},'ink'),/plain-stone\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/plain-stone\.png/);assert.match(roomPropMarkup({props:[sample]}),/rotate\(180deg\)/);
+});
+
 check('Mirpyems sleeping bag replaces the existing abandoned-camp bedroll prop art',()=>{
   const bag=props['bedroll'];assert.ok(bag);assert.ok(bag.rooms.includes('camp'));assert.ok(roomTypes.camp.visual.propPool.includes('bedroll'));assert.equal(bag.creator,'Mirpyems');assert.equal(bag.src,'assets/images/room-props/bedroll.png');
   assert.ok(existsSync(resolve('assets/source/room-props/bedroll-original.jpg')),'original scan should remain preserved');
