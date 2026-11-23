@@ -532,6 +532,12 @@ check('Mirpyems plain stone art replaces the ordinary-room rubble fallback',()=>
   const sample={...stone,flip:false,zone:'far-left',scale:1,depth:1,rotation:180};assert.match(roomPropMarkup({props:[sample]},'ink'),/plain-stone\.png/);assert.match(roomPropMarkup({props:[sample]},'colored'),/plain-stone\.png/);assert.match(roomPropMarkup({props:[sample]}),/rotate\(180deg\)/);
 });
 
+check('Mirpyems pile of rocks is a rotatable ordinary-room rubble prop',()=>{
+  const pile=props['stone-pile'];assert.ok(pile);assert.ok(pile.rooms.includes('ordinary'));assert.ok(roomTypes.ordinary.visual.propPool.includes('stone-pile'));assert.equal(pile.creator,'Mirpyems');assert.equal(pile.src,'assets/images/room-props/stone-pile.png');assert.deepEqual(pile.rotationRange,[0,360]);assert.ok(pile.scale.min<1&&pile.scale.max>pile.scale.min);
+  assert.ok(existsSync(resolve('assets/source/room-props/stone-pile-original.jpg')),'original scan should remain preserved');assert.ok(inspectTransparentPng(resolve(pile.src)),'runtime drawing should have transparent pixels');
+  const sample={...pile,flip:false,zone:'far-right',scale:.8,depth:1,rotation:90};const markup=roomPropMarkup({props:[sample]});assert.ok(markup.includes('stone-pile.png'));assert.match(markup,/rotate\(90deg\)/);
+});
+
 check('Mirpyems sleeping bag replaces the existing abandoned-camp bedroll prop art',()=>{
   const bag=props['bedroll'];assert.ok(bag);assert.ok(bag.rooms.includes('camp'));assert.ok(roomTypes.camp.visual.propPool.includes('bedroll'));assert.equal(bag.creator,'Mirpyems');assert.equal(bag.src,'assets/images/room-props/bedroll.png');
   assert.ok(existsSync(resolve('assets/source/room-props/bedroll-original.jpg')),'original scan should remain preserved');
