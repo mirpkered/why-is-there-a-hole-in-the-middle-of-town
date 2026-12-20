@@ -1141,6 +1141,101 @@ check('Floor 4 event and quest content stays unavailable below its depth gate',(
   assert.equal(game.state.dungeon.qaPreviewOnly,true);
 });
 
+function startFloor4QuestTest(){
+  game.setState(freshState());
+  game.startGame('Foundations quest test','Fighter');
+  game.qaSetLevel(5);
+  game.enterDungeon();
+}
+function descendToFloor4ForQuestTest(){
+  for(let floor=1;floor<=3;floor++){
+    assert.equal(game.state.dungeon.floor,floor);
+    assert.equal(game.qaTeleport(...game.state.dungeon.map.downStairs),true);
+    game.descend({qaPreview:true});
+  }
+  assert.equal(game.state.dungeon.floor,4);
+}
+function climbToTownForQuestTest(){
+  while(game.state.dungeon.inDungeon){
+    assert.equal(game.qaTeleport(...game.state.dungeon.map.upStairs),true);
+    game.ascend();
+  }
+}
+function recordWrongMapNote(){
+  assert.equal(game.triggerEvent('old-survey-marker'),true);
+  assert.equal(game.resolveDungeonEvent('old-survey-marker','record').ok,true);
+}
+
+check('Floor 4 stair expedition pays all four quest rewards once without altering the playable save',()=>{
+  startFloor4QuestTest();
+  descendToFloor4ForQuestTest();
+  const playableSave=localStorage.getItem(SAVE_KEY);
+  assert.equal(JSON.parse(playableSave).dungeon.floor,3);
+  assert.equal(game.questStatus('foundations-entry').status,'available');
+  recordWrongMapNote();
+  assert.equal(game.triggerEvent('flooded-records'),true);
+  assert.equal(game.resolveDungeonEvent('flooded-records','inspect').ok,true);
+  climbToTownForQuestTest();
+  const expected=[
+    ['foundations-entry',22,16],['foundations-records',18,14],
+    ['wrong-map-marker',12,10],['wrong-map-return',20,16]
+  ];
+  const gold=game.state.town.gold,xp=game.state.player.xp;
+  for(const [id,rewardGold,rewardXp] of expected){
+    assert.equal(game.acceptQuest(id),true,id);
+    assert.deepEqual(game.questStatus(id),{status:'ready',progress:1,count:1},id);
+    assert.match(game.turnInQuest(id).message,new RegExp(`Received ${rewardGold} gold and ${rewardXp} XP`));
+    assert.equal(game.turnInQuest(id).ok,false,'no repeat payout');
+  }
+  assert.equal(game.state.town.gold-gold,72);
+  assert.equal(game.state.player.xp-xp,56);
+  assert.equal(localStorage.getItem(SAVE_KEY),playableSave);
+  assert.equal(loadState().dungeon.floor,3);
+});
+
+check('Floor 4 rescue and a shallow follow-up earn no expedition return credit',()=>{
+  startFloor4QuestTest();
+  descendToFloor4ForQuestTest();
+  recordWrongMapNote();
+  assert.equal(game.acceptQuest('foundations-entry'),true);
+  const gold=game.state.town.gold;
+  game.qaSetResources(gold,1,0);
+  assert.equal(game.qaSpawnMonster('paperMimic',4),true);
+  for(let i=0;i<70&&game.state.combat;i++)game.defend();
+  assert.equal(game.state.dungeon.lastDefeat?.pending,true);
+  assert.equal(game.questStatus('foundations-entry').status,'active');
+  assert.equal(game.state.dungeon.eventFlags['wrong-map-note-returned'],undefined);
+
+  game.enterDungeon();
+  climbToTownForQuestTest();
+  assert.equal(game.questStatus('foundations-entry').status,'active');
+  assert.equal(game.acceptQuest('wrong-map-marker'),true);
+  assert.equal(game.turnInQuest('wrong-map-marker').ok,true);
+  assert.equal(game.acceptQuest('wrong-map-return'),true);
+  assert.equal(game.questStatus('wrong-map-return').status,'active');
+
+  game.enterDungeon();
+  descendToFloor4ForQuestTest();
+  climbToTownForQuestTest();
+  assert.equal(game.questStatus('foundations-entry').status,'ready');
+  assert.equal(game.questStatus('wrong-map-return').status,'ready');
+});
+
+check('A direct QA preview cannot count as a Floor 4 stair expedition or return a later note',()=>{
+  startFloor4QuestTest();
+  descendToFloor4ForQuestTest();
+  climbToTownForQuestTest(); // legitimate prior return, before finding the note
+  assert.equal(game.state.dungeon.eventFlags['old-foundations-returned'],true);
+  assert.equal(game.state.dungeon.eventFlags['wrong-map-note-returned'],undefined);
+  assert.equal(game.qaSetFloor(4),true);
+  recordWrongMapNote();
+  climbToTownForQuestTest();
+  assert.equal(game.acceptQuest('wrong-map-marker'),true);
+  assert.equal(game.turnInQuest('wrong-map-marker').ok,true);
+  assert.equal(game.acceptQuest('wrong-map-return'),true);
+  assert.equal(game.questStatus('wrong-map-return').status,'active');
+});
+
 check('QA preview controls are opt-in, visibly marked and bounded by configured preview depth',()=>{
   const app=readFileSync(resolve('js/app.js'),'utf8');assert.match(app,/qaPanel=qa\?`/);assert.match(app,/name="previewFloor"/);assert.match(app,/PREVIEW \/ QA ONLY/);assert.match(app,/d\.floor>CURRENT_PLAYABLE_MAX_FLOOR/);assert.match(app,/descend\(\{qaPreview:qa\}\)/);assert.match(app,/qa\?QA_PREVIEW_MAX_FLOOR:CURRENT_PLAYABLE_MAX_FLOOR/);
 });
