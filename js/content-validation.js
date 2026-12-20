@@ -1,4 +1,4 @@
-import {items,monsters,monsterForId,quests,lootTables,dungeonEvents,roomTypes,dungeonNpcs,townNpcs,trades,floorEncounterTable,shopStock,merchantProfiles,innEvents} from './data.js?v=floor4-release-prep-20261006a';
+import {items,monsters,monsterForId,quests,lootTables,dungeonEvents,roomTypes,dungeonNpcs,townNpcs,trades,floorEncounterTable,shopStock,merchantProfiles,innEvents} from './data.js?v=floor4-quest-credit-20261219a';
 import {roomProps,ROOM_PROP_ZONES} from './room-visuals.js?v=paper-stack-20261005a';
 import {classAbilities,achievements,depthBands} from './progression.js?v=floor4-release-prep-20261006a';
 import {questObjectiveTemplates} from './quest-templates.js?v=systems-20261002a';
@@ -53,6 +53,7 @@ export function validateContent(){
     if(item.questItem&&(item.sellValue>0||item.category!=='quest'))push('warning','quest-item-economy',`${id} is marked as a quest item but has ordinary sell/category values.`);
   }
   for(const [id,quest] of Object.entries(quests)){
+    if(!Number.isInteger(quest.count)||quest.count<1)push('error','quest-count',`${id} needs a positive integer objective count.`);
     if(!Number.isFinite(quest.reward?.gold)||quest.reward.gold<0||!Number.isFinite(quest.reward?.xp)||quest.reward.xp<0)push('error','quest-reward',`${id} has an invalid reward.`);
     if(quest.reward?.item&&!items[quest.reward.item])push('error','quest-reward-item',`${id} rewards missing item ${quest.reward.item}.`);
     if(quest.next&&!quests[quest.next])push('error','quest-next',`${id} follows missing quest ${quest.next}.`);
