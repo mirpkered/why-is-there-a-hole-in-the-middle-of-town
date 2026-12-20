@@ -32,6 +32,23 @@ It validates content and runtime assets, art/audio inventory freshness, historic
 
 Append `?qa=1` to the live or local URL for development diagnostics and controls, including explicit Floor 1–7 previews. Floors above the playable cap are labeled QA-only and do not overwrite the playable save.
 
+For the optional browser smoke test, serve the repository on port 4173 in a separate terminal:
+
+```sh
+python3 -m http.server 4173 --bind 127.0.0.1
+```
+
+Then run this from the repository using a POSIX shell:
+
+```sh
+qa_deps=$(mktemp -d)
+npm install --prefix "$qa_deps" playwright@1.60.0
+"$qa_deps/node_modules/.bin/playwright" install chromium
+NODE_PATH="$qa_deps/node_modules" node tests/qa-browser.cjs
+```
+
+The browser test uses fresh local storage to check New Game in both modes, Floor 4 preview, and Continue without overwriting the normal save. Set `QA_CHROMIUM_PATH` to use an existing Chromium binary instead.
+
 ## Project shape
 
 The site is static HTML, CSS, and native JavaScript modules hosted by GitHub Pages. `js/app.js` renders screens and handles delegated input; `js/ui/town.js` owns Town destination metadata/rendering; `js/screen-presentation.js` holds shared screen policies; `js/game.js` resolves actions; `js/state.js` owns save shape, migrations, and map generation; `js/data.js` holds gameplay content; `js/depth-config.js` owns the playable cap, QA preview limit, and depth bands. `dungeon-themes.js` registers the five exploration image sets and maps actual front/left/right openings to eight semantic views. `scene-backgrounds.js` separates exploration and battle presentation, and `art-assets.js` resolves paired variants consistently. See [Architecture](docs/ARCHITECTURE.md), [Game State](docs/GAME_STATE.md), [Content Guide](docs/CONTENT_GUIDE.md), [Floor 4–7 Readiness](docs/FLOOR_4_7_READINESS.md), [Art Backlog](docs/ART_BACKLOG.md), [Audio Inventory](docs/AUDIO_INVENTORY.md), and [Roadmap](ROADMAP.md).
