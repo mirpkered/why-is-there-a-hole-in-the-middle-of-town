@@ -1196,7 +1196,7 @@ check('Floor 4 stair expedition pays all four quest rewards once without alterin
 const markerId='old-survey-marker';
 function markerTestRoute(){
   const d=game.state.dungeon,map=d.map;
-  const excluded=[[...map.upStairs],[...map.downStairs],...d.npcs.filter(n=>n.floor===4).map(n=>[n.x,n.y])];
+  const excluded=[[...map.upStairs],[...map.downStairs],...game.floor4QuestLeads().map(p=>[p.x,p.y]),...d.npcs.filter(n=>n.floor===4).map(n=>[n.x,n.y])];
   const usable=(x,y)=>!wallAt(d,x,y)&&!excluded.some(([a,b])=>a===x&&b===y);
   for(let y=1;y<map.height-1;y++)for(let x=1;x<map.width-2;x++){
     if(usable(x,y)&&usable(x+1,y))return [[x,y],[x+1,y]];
@@ -1248,15 +1248,82 @@ check('Either Wrong Map skip can be recovered by returning to the same tile; the
   }
 });
 
-check('An older Wrong Map skip with no stored location can reappear naturally until recorded',()=>{
-  startFloor4QuestTest();
-  descendToFloor4ForQuestTest();
+const stairDirs=[['up',0,-1],['right',1,0],['down',0,1],['left',-1,0]];
+function routeForLeadTest(map,from,to){
+  const queue=[[...from,[]]],seen=new Set([from.join(',')]);
+  for(let i=0;i<queue.length;i++){
+    const [x,y,route]=queue[i];
+    if(x===to[0]&&y===to[1])return route;
+    for(const [move,dx,dy] of stairDirs){
+      const nx=x+dx,ny=y+dy,k=`${nx},${ny}`;
+      if(wallAt({map},nx,ny)||seen.has(k))continue;
+      seen.add(k);queue.push([nx,ny,[...route,{move,x:nx,y:ny}]]);
+    }
+  }
+  assert.fail('No connected test route');
+}
+function walkLeadRoute(d,to){
+  const route=routeForLeadTest(d.map,[d.x,d.y],to);
+  d.explored=[...new Set([...d.explored,...route.map(({x,y})=>`${d.floor}:${x},${y}`)])]; // isolate placement, not combat RNG
+  for(const {move,x,y} of route){
+    game.move(move);
+    assert.deepEqual([d.x,d.y],[x,y]);
+    if(d.currentNpcId)game.closeNpc();
+    if(d.currentEventId)return d.currentEventId;
+  }
+  return null;
+}
+
+check('Floor 4 survey leads are deterministic, distinct and early without revealing other floors',()=>{
+  for(let i=1;i<=250;i++){
+    const map=generateFloorMap(i*104729+53291,4),d={floor:4,qaPreviewOnly:true,map,eventState:{},eventFlags:{}};
+    const leads=game.floor4QuestLeads(d);
+    assert.deepEqual(leads.map(p=>p.id),[markerId,'flooded-records']);
+    assert.notEqual(`${leads[0].x},${leads[0].y}`,`${leads[1].x},${leads[1].y}`);
+    assert.deepEqual(game.floor4QuestLeads({...d,map:structuredClone(map)}),leads);
+    const route=routeForLeadTest(map,map.upStairs,map.downStairs);
+    for(const lead of leads){
+      const step=route.findIndex(({x,y})=>x===lead.x&&y===lead.y)+1;
+      assert.ok(step>=1&&step<=5&&step<route.length,'lead on early traversable route, never on stairs');
+    }
+    assert.deepEqual(game.floor4QuestLeads({...d,floor:3}),[]);
+    assert.deepEqual(game.floor4QuestLeads({...d,qaPreviewOnly:false}),[]);
+  }
+});
+
+check('Walking opens both mapped encounters, and leaving the records permits another look',()=>{
+  startFloor4QuestTest();descendToFloor4ForQuestTest();
+  const d=game.state.dungeon,save=localStorage.getItem(SAVE_KEY);
+  const [marker,records]=game.floor4QuestLeads();
+  // Place an ordinary visitor on the same tile to verify the quest is not suppressed.
+  d.npcs.push({id:'lost-surveyor',floor:4,x:marker.x,y:marker.y,resolved:false});
+  assert.equal(walkLeadRoute(d,[marker.x,marker.y]),markerId);
+  assert.ok(game.resolveDungeonEvent(markerId,'record').ok);
+  assert.deepEqual(game.floor4QuestLeads().map(p=>p.id),['flooded-records']);
+  assert.equal(walkLeadRoute(d,[records.x,records.y]),'flooded-records');
+  assert.ok(game.resolveDungeonEvent('flooded-records','leave').ok);
+  assert.deepEqual(game.floor4QuestLeads(),[records]);
+  const neighbor=stairDirs.map(([,dx,dy])=>[records.x+dx,records.y+dy]).find(([x,y])=>!wallAt(d,x,y));
+  assert.equal(walkLeadRoute(d,neighbor),null);
+  assert.equal(walkLeadRoute(d,[records.x,records.y]),'flooded-records');
+  assert.ok(game.resolveDungeonEvent('flooded-records','inspect').ok);
+  assert.deepEqual(game.floor4QuestLeads(),[]);
+  climbToTownForQuestTest();
+  assert.equal(d.eventFlags['wrong-map-note-returned'],true);
+  assert.equal(d.eventFlags['old-records-inspected'],true);
+  assert.equal(localStorage.getItem(SAVE_KEY),save);
+});
+
+check('A historical skip without a stored tile uses the mapped marker instead of another roll',()=>{
+  startFloor4QuestTest();descendToFloor4ForQuestTest();
   const d=game.state.dungeon;
   for(const id of Object.keys(dungeonEvents))d.eventState[id]={count:1,lastStep:0,resolved:true};
   d.eventHistory.push({id:markerId,choice:'leave',floor:4,step:0});
-  assert.equal(game.triggerRandomEvent(),markerId);
-  assert.equal(game.resolveDungeonEvent(markerId,'record').ok,true);
-  assert.equal(game.triggerRandomEvent(),null,'the marker is excluded once its note exists');
+  assert.equal(game.triggerRandomEvent(),null,'pending survey leads are not random duplicates');
+  const [marker]=game.floor4QuestLeads();
+  assert.equal(walkLeadRoute(d,[marker.x,marker.y]),markerId);
+  assert.ok(game.resolveDungeonEvent(markerId,'record').ok);
+  assert.ok(!game.floor4QuestLeads().some(lead=>lead.id===markerId));
 });
 
 check('Floor 4 rescue and a shallow follow-up earn no expedition return credit',()=>{
