@@ -1193,6 +1193,72 @@ check('Floor 4 stair expedition pays all four quest rewards once without alterin
   assert.equal(loadState().dungeon.floor,3);
 });
 
+const markerId='old-survey-marker';
+function markerTestRoute(){
+  const d=game.state.dungeon,map=d.map;
+  const excluded=[[...map.upStairs],[...map.downStairs],...d.npcs.filter(n=>n.floor===4).map(n=>[n.x,n.y])];
+  const usable=(x,y)=>!wallAt(d,x,y)&&!excluded.some(([a,b])=>a===x&&b===y);
+  for(let y=1;y<map.height-1;y++)for(let x=1;x<map.width-2;x++){
+    if(usable(x,y)&&usable(x+1,y))return [[x,y],[x+1,y]];
+  }
+  assert.fail('expected neighboring Floor 4 cells without stairs or an NPC');
+}
+
+check('Either Wrong Map skip can be recovered by returning to the same tile; the chain pays once',()=>{
+  for(const skip of ['move','leave']){
+    startFloor4QuestTest();
+    descendToFloor4ForQuestTest();
+    const d=game.state.dungeon,[[x,y],[adjacentX,adjacentY]]=markerTestRoute();
+    const playable=localStorage.getItem(SAVE_KEY);
+    assert.equal(game.qaTeleport(adjacentX,adjacentY),true); // reveal the neighboring cell, so movement will not roll a new encounter
+    assert.equal(game.qaTeleport(x,y),true);
+    assert.equal(game.triggerEvent(markerId),true);
+    const skipped=game.resolveDungeonEvent(markerId,skip);
+    assert.equal(skipped.ok,true);
+    assert.match(skipped.message,/return to this spot/i);
+    assert.equal(d.eventFlags['wrong-map-note-recorded'],undefined);
+    assert.notEqual(game.questStatus('wrong-map-marker').status,'available');
+
+    game.move('right');
+    assert.equal(d.currentEventId,null,'no encounter from the adjacent, already explored tile');
+    game.move('left');
+    assert.equal(d.currentEventId,markerId,'ordinary movement reopens the marker');
+    assert.equal(game.resolveDungeonEvent(markerId,'record').ok,true);
+    assert.equal(d.eventFlags['wrong-map-note-recorded'],true);
+    assert.equal(game.questStatus('wrong-map-marker').status,'available');
+    assert.equal(game.questStatus('wrong-map-return').status,'unavailable');
+
+    game.move('right'); game.move('left');
+    assert.equal(d.currentEventId,null,'a recorded marker stays resolved');
+    assert.equal(game.triggerEvent(markerId),false,'the manual QA control cannot reopen it for duplicate credit');
+    assert.equal(game.resolveDungeonEvent(markerId,'record').ok,false);
+    assert.equal(game.state.town.reactions.filter(text=>text.startsWith('Nell’s survey note')).length,1);
+    climbToTownForQuestTest();
+
+    const gold=game.state.town.gold,xp=game.state.player.xp;
+    for(const id of ['wrong-map-marker','wrong-map-return']){
+      assert.equal(game.acceptQuest(id),true,id);
+      assert.equal(game.questStatus(id).status,'ready',id);
+      assert.equal(game.turnInQuest(id).ok,true,id);
+      assert.equal(game.turnInQuest(id).ok,false,'no repeat payout');
+    }
+    assert.equal(game.state.town.gold-gold,32);
+    assert.equal(game.state.player.xp-xp,26);
+    assert.equal(localStorage.getItem(SAVE_KEY),playable);
+  }
+});
+
+check('An older Wrong Map skip with no stored location can reappear naturally until recorded',()=>{
+  startFloor4QuestTest();
+  descendToFloor4ForQuestTest();
+  const d=game.state.dungeon;
+  for(const id of Object.keys(dungeonEvents))d.eventState[id]={count:1,lastStep:0,resolved:true};
+  d.eventHistory.push({id:markerId,choice:'leave',floor:4,step:0});
+  assert.equal(game.triggerRandomEvent(),markerId);
+  assert.equal(game.resolveDungeonEvent(markerId,'record').ok,true);
+  assert.equal(game.triggerRandomEvent(),null,'the marker is excluded once its note exists');
+});
+
 check('Floor 4 rescue and a shallow follow-up earn no expedition return credit',()=>{
   startFloor4QuestTest();
   descendToFloor4ForQuestTest();
