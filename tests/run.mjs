@@ -1314,6 +1314,72 @@ check('Walking opens both mapped encounters, and leaving the records permits ano
   assert.equal(localStorage.getItem(SAVE_KEY),save);
 });
 
+check('Floor 4 tonic cache is an optional deterministic side-room placement',()=>{
+  let eligible=0;
+  for(let i=1;i<=250;i++){
+    const map=generateFloorMap(i*104729+53291,4);
+    const d={floor:4,qaPreviewOnly:true,map,eventState:{},eventFlags:{},npcs:[],groundLoot:[]};
+    const point=game.floor4TonicCacheLocation(d);
+    assert.deepEqual(game.floor4TonicCacheLocation({...d,map:structuredClone(map)}),point);
+    assert.equal(game.floor4TonicCacheLocation({...d,qaPreviewOnly:false}),null);
+    assert.equal(game.floor4TonicCacheLocation({...d,floor:3}),null);
+    assert.equal(game.floor4TonicCacheLocation({...d,floor:5}),null);
+    if(!point)continue;
+    eligible++;
+    const route=[map.upStairs,...routeForLeadTest(map,map.upStairs,map.downStairs).map(({x,y})=>[x,y])];
+    const distance=Math.min(...route.map(([x,y])=>Math.abs(point[0]-x)+Math.abs(point[1]-y)));
+    assert.ok(distance>=1&&distance<=2);
+    assert.ok(!route.some(([x,y])=>x===point[0]&&y===point[1]));
+    assert.ok(!wallAt(d,...point));
+    assert.deepEqual(game.floor4TonicCacheLocation({...d,eventFlags:{'wrong-map-note-recorded':true,'old-records-inspected':true}}),point);
+    const npc={id:'lost-surveyor',floor:4,x:point[0],y:point[1],resolved:false};
+    assert.notDeepEqual(game.floor4TonicCacheLocation({...d,npcs:[npc]}),point);
+  }
+  assert.ok(eligible>200,'most maps have a short optional branch');
+  const corridor={width:8,height:3,upStairs:[1,1],downStairs:[6,1],walls:[]};
+  for(let x=0;x<8;x++)for(let y=0;y<3;y++)if(y!==1||x===0||x===7)corridor.walls.push([x,y]);
+  assert.equal(game.floor4TonicCacheLocation({floor:4,qaPreviewOnly:true,map:corridor,eventState:{},eventFlags:{},npcs:[],groundLoot:[]}),null,'do not force a pickup onto the only route');
+});
+
+check('Floor 4 tonic stays on the ground when full, then is claimed once without writing a playable save',()=>{
+  startFloor4QuestTest();
+  assert.ok(game.qaGiveItem('healing-tonic',8));
+  const initialCount=game.countItem('healing-tonic');
+  assert.equal(initialCount,10);
+  descendToFloor4ForQuestTest();
+  const d=game.state.dungeon,save=localStorage.getItem(SAVE_KEY);
+  let point=game.floor4TonicCacheLocation(d);
+  for(let i=0;!point&&i<20;i++){game.qaRegenerateFloor();point=game.floor4TonicCacheLocation(d)}
+  assert.ok(point);
+  const route=routeForLeadTest(d.map,[d.x,d.y],point);
+  d.explored=[...new Set([...d.explored,...route.map(({x,y})=>`4:${x},${y}`)])];
+  for(const {move,x,y} of route){
+    game.move(move);assert.deepEqual([d.x,d.y],[x,y]);
+    if(d.currentNpcId)game.closeNpc();
+    if(d.currentEventId)assert.ok(game.resolveDungeonEvent(d.currentEventId,d.currentEventId===markerId?'record':'inspect').ok);
+  }
+  const cache=()=>d.groundLoot.filter(drop=>drop.source===game.FLOOR4_TONIC_CACHE);
+  const index=()=>d.groundLoot.findIndex(drop=>drop.source===game.FLOOR4_TONIC_CACHE);
+  assert.equal(cache().length,1);
+  assert.equal(game.countItem('healing-tonic'),initialCount,'walking does not grant the item');
+  game.state.settings.inventoryCapacity=game.inventoryUsed();
+  assert.match(game.collectGroundLoot(index()).message,/pack is full/i);
+  assert.equal(cache().length,1);
+  assert.ok(game.qaRemoveItem('healing-tonic',1));
+  assert.equal(game.collectGroundLoot(index()).ok,true);
+  assert.equal(game.countItem('healing-tonic'),initialCount);
+  assert.equal(cache().length,0);
+  assert.equal(game.collectGroundLoot(index()).ok,false);
+  const adjacent=stairDirs.map(([,dx,dy])=>[point[0]+dx,point[1]+dy]).find(([x,y])=>!wallAt(d,x,y));
+  assert.equal(walkLeadRoute(d,adjacent),null);
+  assert.equal(walkLeadRoute(d,point),null);
+  assert.equal(cache().length,0,'ordinary re-entry cannot respawn the tonic');
+  game.qaResetEventState();
+  game.qaRegenerateFloor();
+  assert.equal(game.floor4TonicCacheLocation(d),null,'QA controls cannot duplicate an already claimed tonic');
+  assert.equal(localStorage.getItem(SAVE_KEY),save);
+});
+
 check('A historical skip without a stored tile uses the mapped marker instead of another roll',()=>{
   startFloor4QuestTest();descendToFloor4ForQuestTest();
   const d=game.state.dungeon;
