@@ -1,4 +1,4 @@
-import {items,monsters,monsterForId,quests,lootTables,dungeonEvents,roomTypes,dungeonNpcs,townNpcs,trades,floorEncounterTable,shopStock,merchantProfiles,innEvents} from './data.js?v=floor4-quest-credit-20261219a';
+import {items,monsters,monsterForId,quests,lootTables,dungeonEvents,roomTypes,dungeonNpcs,townNpcs,trades,floorEncounterTable,shopStock,merchantProfiles,innEvents} from './data.js?v=floor4-wrong-map-revisit-20261220a';
 import {roomProps,ROOM_PROP_ZONES} from './room-visuals.js?v=paper-stack-20261005a';
 import {classAbilities,achievements,depthBands} from './progression.js?v=floor4-release-prep-20261006a';
 import {questObjectiveTemplates} from './quest-templates.js?v=systems-20261002a';
