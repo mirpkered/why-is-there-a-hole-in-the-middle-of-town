@@ -2,6 +2,14 @@
 
 This file records current project direction only. It does not reconstruct missing historical plans.
 
+## December 21, 2026 status
+
+**Public:** Floors 1–3 are playable. Floor 4 is not unlocked for public play.
+
+**Floor 4 QA only.** The new-game crash, quest return credit, and Wrong Map recovery are fixed ([#1](https://github.com/mirpkered/why-is-there-a-hole-in-the-middle-of-town/pull/1), [#2](https://github.com/mirpkered/why-is-there-a-hole-in-the-middle-of-town/pull/2), [#3](https://github.com/mirpkered/why-is-there-a-hole-in-the-middle-of-town/pull/3)). Survey leads help players discover quests ([#4](https://github.com/mirpkered/why-is-there-a-hole-in-the-middle-of-town/pull/4)), and one optional tonic alcove is available ([#5](https://github.com/mirpkered/why-is-there-a-hole-in-the-middle-of-town/pull/5)).
+
+**Before unlock.** Run a natural Floor 4 expedition on a physical iPhone and review quest discovery, survivability, and how much the tonic helps. Floors 5–7 are not authored.
+
 ## Currently playable
 
 - Static GitHub Pages game with four classes and three playable procedural dungeon floors.
